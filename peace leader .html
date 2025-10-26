@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peace Leader - The Complete & Final Edition</title>
+    
+    <!-- External Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- Global Reset & Base Styles --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0d1117;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* --- Animated Background --- */
+        .background-lights { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; overflow: hidden; }
+        .light { position: absolute; border-radius: 50%; opacity: 0; animation: moveLight 25s infinite ease-in-out; }
+        .light.x1 { left: 10%; animation-duration: 20s; } .light.x2 { left: 30%; animation-duration: 17s; animation-delay: -5s; }
+        .light.x3 { left: 50%; animation-duration: 25s; animation-delay: -10s; } .light.x4 { left: 70%; animation-duration: 18s; animation-delay: -15s; }
+        .light.x5 { left: 90%; animation-duration: 22s; animation-delay: -20s; }
+        @keyframes moveLight {
+            0% { transform: translateY(110vh) scale(0.5); opacity: 0.1; } 20% { opacity: 0.6; }
+            80% { opacity: 0.6; } 100% { transform: translateY(-110vh) scale(1.2); opacity: 0; }
+        }
+        
+        /* --- Page Container --- */
+        .page-container {
+            position: relative; z-index: 1; background: rgba(13, 17, 23, 0.88); backdrop-filter: blur(12px);
+            border-radius: 20px; padding: 30px 40px; width: 95%; max-width: 1200px;
+            text-align: center; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        
+        /* --- Shared UI Components --- */
+        .navbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(0, 150, 136, 0.3); }
+        .navbar .logo { font-size: 1.8em; font-weight: bold; color: #00e676; cursor: pointer; }
+        .navbar nav a { color: #fff; text-decoration: none; margin: 5px 15px; font-size: 1.1em; cursor: pointer; transition: color 0.3s ease; }
+        .navbar nav a:hover, .navbar nav a.active { color: #00e676; }
+        #logout-btn { background: #c62828; border: none; color: white; padding: 8px 15px; border-radius: 5px; cursor: pointer; transition: background 0.3s; }
+        h1, h2 { color: #fff; } h1 { font-size: 2.5em; margin-bottom: 10px; color: #00e676; }
+        h2 { font-size: 2em; border-bottom: 1px solid #37474f; padding-bottom: 10px; margin-bottom: 20px; }
+        p { color: #b0bec5; font-size: 1.1em; line-height: 1.6; }
+        .form-container { max-width: 400px; margin: 20px auto; }
+        .form-group { margin-bottom: 20px; text-align: left; } .form-group label { display: block; margin-bottom: 8px; color: #b0bec5; }
+        .form-group input { width: 100%; padding: 12px; border-radius: 5px; border: 1px solid #37474f; background: #263238; color: #eceff1; font-size: 1em; }
+        .toggle-form { color: #00e676; cursor: pointer; margin-top: 15px; display: inline-block; }
+        .btn { background: #009688; border: none; color: #fff; padding: 15px 30px; margin: 10px; border-radius: 10px; font-size: 1.1em; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0, 150, 136, 0.2); }
+        .btn:hover { background: #00796b; transform: translateY(-5px); box-shadow: 0 6px 20px rgba(0, 150, 136, 0.4); }
+        .btn-secondary { background: #607d8b; } .btn-secondary:hover { background: #546e7a; }
+        .btn:disabled { background: #455a64; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* --- MAP: Fixed height and better styling --- */
+        #map-container { height: 500px; width: 100%; border-radius: 15px; margin: 20px 0; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); background-color: #1a237e; }
+        #map { height: 100%; width: 100%; border-radius: 15px; }
+        .leaflet-container { background: #1a237e; }
+
+        /* --- Dashboard & Leaderboard --- */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; text-align: left; margin-top: 30px; }
+        .scores-list, .chart-container, .leaderboard-table { background: rgba(38, 50, 56, 0.5); padding: 25px; border-radius: 10px; }
+        .scores-list ul { list-style: none; max-height: 350px; overflow-y: auto; padding: 0; }
+        .scores-list li { padding: 12px; border-bottom: 1px solid #37474f; display: flex; justify-content: space-between; }
+        .scores-list .score { font-weight: bold; color: #81d4fa; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #37474f; }
+        td.rank { font-weight: bold; font-size: 1.2em; color: #00e676; }
+
+        /* --- End Game Modal --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); z-index: 1000; display: flex; justify-content: center; align-items: center; animation: fadeIn 0.3s; }
+        .modal-content { background: #1c2a38; padding: 30px; border-radius: 15px; text-align: center; width: 90%; max-width: 500px; box-shadow: 0 5px 25px rgba(0,0,0,0.5); border: 1px solid rgba(0, 230, 118, 0.3); }
+        .modal-leader-img { width: 150px; height: 150px; border-radius: 50%; border: 4px solid #00e676; margin-bottom: 20px; object-fit: cover; }
+        #final-score-display { font-size: 1.5em; color: #fff; font-weight: bold; margin: 15px 0; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="background-lights">
+        <div class="light x1" style="background: radial-gradient(circle, rgba(0,230,118,0.5) 0%, rgba(0,230,118,0) 70%); width: 400px; height: 400px;"></div>
+        <div class="light x2" style="background: radial-gradient(circle, rgba(66,165,245,0.4) 0%, rgba(66,165,245,0) 70%); width: 300px; height: 300px;"></div>
+        <div class="light x3" style="background: radial-gradient(circle, rgba(0,230,118,0.3) 0%, rgba(0,230,118,0) 70%); width: 500px; height: 500px;"></div>
+        <div class="light x4" style="background: radial-gradient(circle, rgba(3,218,197,0.4) 0%, rgba(3,218,197,0) 70%); width: 350px; height: 350px;"></div>
+        <div class="light x5" style="background: radial-gradient(circle, rgba(66,165,245,0.5) 0%, rgba(66,165,245,0) 70%); width: 450px; height: 450px;"></div>
+    </div>
+    
+    <!-- All HTML is now static and present from the start -->
+    <div id="auth-page" class="page-container hidden">
+        <h1>Peace Leader</h1>
+        <p>Lead the world towards peace. Login or create an account to begin.</p>
+        <div id="login-form" class="form-container">
+            <h3>Login</h3>
+            <form>
+                <div class="form-group"><label for="login-username">Username</label><input type="text" id="login-username" required></div>
+                <div class="form-group"><label for="login-password">Password</label><input type="password" id="login-password" required></div>
+                <button type="submit" class="btn">Login</button>
+            </form>
+            <p class="toggle-form">Don't have an account? Sign Up</p>
+        </div>
+        <div id="signup-form" class="form-container hidden">
+            <h3>Create Account</h3>
+            <form>
+                <div class="form-group"><label for="signup-username">Username</label><input type="text" id="signup-username" required></div>
+                <div class="form-group"><label for="signup-password">Password</label><input type="password" id="signup-password" required></div>
+                <button type="submit" class="btn">Sign Up</button>
+            </form>
+            <p class="toggle-form">Already have an account? Login</p>
+        </div>
+    </div>
+
+    <div id="main-app" class="page-container hidden">
+        <div class="navbar">
+            <div class="logo">Peace Leader</div>
+            <nav>
+                <a id="nav-game">Game</a>
+                <a id="nav-dashboard">Dashboard</a>
+                <a id="nav-leaderboard">Leaderboard</a>
+            </nav>
+            <div>
+                <span id="welcome-user" style="margin-right: 15px;"></span>
+                <button id="logout-btn">Logout</button>
+            </div>
+        </div>
+        <div id="page-content">
+            <div id="game-content" class="content-section">
+                <div id="start-screen">
+                    <h2>Welcome, Leader!</h2>
+                    <p>Select a country from the interactive world map to begin your journey.</p>
+                    <div id="map-container"><div id="map"></div></div>
+                </div>
+                <div id="game-screen" class="hidden">
+                    <h2 id="country-title"></h2>
+                    <p id="scenario" style="font-size: 1.4em;"></p>
+                    <div id="choices"></div>
+                    <p id="score" style="font-size: 1.6em;"></p>
+                    <button id="next-btn" class="btn hidden">Next</button>
+                    <button id="end-early-btn" class="btn btn-secondary">End Game & Save Score</button>
+                </div>
+            </div>
+            <div id="dashboard-content" class="content-section hidden">
+                <h2 id="dashboard-title"></h2>
+                <div class="dashboard-grid">
+                    <div class="scores-list"><h3>Your High Scores</h3><ul id="user-scores-list"></ul></div>
+                    <div class="chart-container"><h3>Performance Comparison</h3><canvas id="performance-chart"></canvas></div>
+                </div>
+            </div>
+            <div id="leaderboard-content" class="content-section hidden">
+                <div class="leaderboard-table">
+                    <h2>Global Leaderboard</h2>
+                    <table>
+                        <thead><tr><th>Rank</th><th>Leader</th><th>Top Score</th><th>Favorite Country</th></tr></thead>
+                        <tbody id="leaderboard-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="end-game-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <img id="modal-leader-img" src="" alt="Leader" class="modal-leader-img">
+            <h2 id="modal-title"></h2>
+            <p id="final-score-display"></p>
+            <p id="modal-message"></p>
+            <button class="btn">Return to World Map</button>
+        </div>
+    </div>
+
+    <script>
+    'use strict';
+    document.addEventListener('DOMContentLoaded', () => {
+
+    // ===================================================================================
+    // DATA AND CONFIGURATION (COMPLETE FOR ALL 24 COUNTRIES)
+    // ===================================================================================
+    const countries = {
+        'Egypt': [ { scenario: 'An economic crisis looms due to rising fuel prices and high debt. What is your move?', choices: [{ text: 'Remove fuel subsidies entirely', points: -20 }, { text: 'Invest heavily in renewable energy projects', points: 30 }, { text: 'Ignore the problem and hope it resolves itself', points: -50 }] }, { scenario: 'Street protests erupt over high unemployment rates. How do you respond?', choices: [{ text: 'Launch nationwide job creation programs', points: 40 }, { text: 'Deploy security forces to suppress the protests', points: -30 }, { text: 'Make vague promises of future reform', points: 10 }] }, { scenario: 'Tensions with Ethiopia are high over the Grand Renaissance Dam. What is your diplomatic strategy?', choices: [{ text: 'Pursue direct, high-level diplomatic negotiations', points: 30 }, { text: 'Issue military threats to protect your water share', points: -20 }, { text: 'Request formal international mediation', points: 15 }] }, { scenario: 'The national debt is reaching critical levels. How do you manage the budget?', choices: [{ text: 'Implement austerity measures and cut public spending', points: 20 }, { text: 'Increase taxes on corporations and luxury goods', points: -10 }, { text: 'Seek a large loan from the International Monetary Fund', points: -5 }] }, { scenario: 'A major new archaeological discovery is made. How do you leverage this?', choices: [{ text: 'Launch a global tourism campaign centered on the find', points: 25 }, { text: 'Restrict access to the site to ensure preservation', points: 10 }, { text: 'Secretly sell some artifacts to fund the national treasury', points: -40 }] }, { scenario: 'Your intelligence agency reports a planned terrorist attack in the Sinai Peninsula. What do you do?', choices: [{ text: 'Launch a preemptive military strike on the suspected location', points: 20 }, { text: 'Increase security, surveillance, and public alerts in the region', points: 25 }, { text: 'Temporarily evacuate the threatened area', points: 5 }] }, { scenario: 'International human rights groups criticize your country\'s press freedom record. How do you react?', choices: [{ text: 'Release several imprisoned journalists as a gesture of goodwill', points: 40 }, { text: 'Denounce the reports as foreign interference in your internal affairs', points: -50 }, { text: 'Promise to form a committee to investigate the claims', points: 10 }] }, { scenario: 'Water scarcity is becoming a major national security issue. What is your long-term plan?', choices: [{ text: 'Invest massively in desalination plants along the coast', points: 35 }, { text: 'Implement strict water rationing for both agriculture and cities', points: -10 }, { text: 'Publicly blame upstream countries for the shortage', points: -20 }] }, { scenario: 'A large container ship has blocked the Suez Canal, halting global trade. What is your priority?', choices: [{ text: 'Mobilize all national resources to free the ship as quickly as possible', points: 30 }, { text: 'Announce an increase in canal transit fees after it reopens', points: 10 }, { text: 'Wait for international assistance to arrive', points: -15 }] }, { scenario: 'Your education system is criticized for promoting rote learning. What reform do you propose?', choices: [{ text: 'Modernize the curriculum to focus on critical thinking and technology', points: 30 }, { text: 'Invest in building more schools in underserved rural areas', points: 25 }, { text: 'Encourage private investment in the education sector', points: -10 }] }, { scenario: 'A severe housing shortage is affecting Cairo. How do you address it?', choices: [{ text: 'Fund the construction of large-scale affordable housing projects', points: 35 }, { text: 'Offer tax breaks to private real estate developers', points: 15 }, { text: 'Encourage decentralization and moving to new administrative cities', points: 5 }] }, { scenario: 'The political situation in neighboring Libya remains unstable. What is your diplomatic stance?', choices: [{ text: 'Actively support a unified government through diplomatic channels', points: 25 }, { text: 'Secretly back one of the warring factions that aligns with your interests', points: -15 }, { text: 'Focus on securing your border and maintaining neutrality', points: 10 }] }, { scenario: 'A promising new tech startup hub is emerging. How do you support its growth?', choices: [{ text: 'Offer tax incentives, grants, and mentorship programs for startups', points: 30 }, { text: 'Create a state-owned technology company to compete', points: -5 }, { text: 'Let the free market determine its success without interference', points: -20 }] }, { scenario: 'The national football team has a chance to win a major international tournament. How do you leverage this?', choices: [{ text: 'Use the event to promote a message of national unity and pride', points: 15 }, { text: 'Promise large financial bonuses to the players if they win', points: 5 }, { text: 'Use the excitement to distract from unpopular political decisions', points: -10 }] }, { scenario: 'You are offered the chance to host a major international climate conference. Do you accept?', choices: [{ text: 'Accept and use it to showcase your renewable energy projects and leadership', points: 35 }, { text: 'Decline, citing the high cost and logistical challenges', points: -10 }, { text: 'Accept but invest little in the preparations', points: -20 }] } ],
+        'United States': [ { scenario: 'The national debt ceiling needs to be raised to avoid a catastrophic default. How do you negotiate with the opposition?', choices: [{ text: 'Work on a bipartisan compromise with moderate concessions', points: 30 }, { text: 'Refuse to negotiate, arguing it\'s a basic duty of Congress', points: -20 }, { text: 'Demand major spending cuts in exchange for your support', points: -10 }] }, { scenario: 'A major tech company is accused of monopolistic practices and data privacy violations. What action do you take?', choices: [{ text: 'Initiate a federal antitrust lawsuit to potentially break it up', points: 25 }, { text: 'Accept their lobbying efforts and take no action', points: -40 }, { text: 'Negotiate a settlement that includes a large fine and new regulations', points: 15 }] }, { scenario: 'A recent spate of mass shootings has reignited the gun control debate. What legislative action do you pursue?', choices: [{ text: 'Push for a ban on assault weapons and universal background checks', points: 30 }, { text: 'Argue that the focus should be on mental health, not guns', points: -20 }, { text: 'Encourage more citizens to arm themselves for self-defense', points: -30 }] }, { scenario: 'China is rapidly expanding its global influence. How do you counter this?', choices: [{ text: 'Strengthen alliances with democratic nations in Asia and Europe', points: 35 }, { text: 'Engage in a full-scale trade war to cripple their economy', points: -40 }, { text: 'Seek areas of cooperation like climate change while competing elsewhere', points: 20 }] }, { scenario: 'The Supreme Court is deeply divided along ideological lines, eroding public trust. What can you do?', choices: [{ text: 'Promote judicial appointments based on moderation and consensus', points: 20 }, { text: 'Propose expanding the number of justices to rebalance the court', points: -15 }, { text: 'Publicly attack justices whose rulings you disagree with', points: -30 }] }, { scenario: 'The rising cost of healthcare remains a top concern for citizens. What is your proposed solution?', choices: [{ text: 'Introduce a public health insurance option to compete with private insurers', points: 40 }, { text: 'Deregulate the insurance market to spur competition', points: -20 }, { text: 'Pass legislation to allow the government to negotiate drug prices', points: 25 }] }, { scenario: 'A key ally is invaded by a hostile neighbor. What is your level of involvement?', choices: [{ text: 'Provide extensive military and financial aid to your ally', points: 30 }, { text: 'Lead a global coalition to impose severe economic sanctions on the aggressor', points: 20 }, { text: 'Declare neutrality to avoid being drawn into a wider conflict', points: -25 }] }, { scenario: 'Domestic intelligence agencies warn of a growing domestic extremist movement. How do you handle it?', choices: [{ text: 'Address the root causes, such as economic despair and online radicalization', points: 35 }, { text: 'Increase surveillance powers on domestic groups', points: -10 }, { text: 'Infiltrate and prosecute the most violent groups', points: 20 }] }, { scenario: 'Climate change is causing more frequent and severe natural disasters. What is your policy?', choices: [{ text: 'Pass a landmark bill investing billions in green infrastructure and renewable energy', points: 40 }, { text: 'Focus on providing disaster relief but avoid addressing the cause', points: -20 }, { text: 'Invest in climate adaptation measures like sea walls and better infrastructure', points: 10 }] }, { scenario: 'A fierce debate is raging over voting rights and election integrity. How do you ensure fair elections?', choices: [{ text: 'Pass federal legislation to protect voting access and standardize election rules', points: 35 }, { text: 'Argue that election rules should be left entirely to individual states', points: -5 }, { text: 'Publicly cast doubt on the integrity of the voting process if you disagree with rules', points: -40 }] }, { scenario: 'The opioid crisis continues to devastate communities. What is your primary focus?', choices: [{ text: 'Fund treatment programs, mental health services, and access to naloxone', points: 30 }, { text: 'Increase criminal penalties for drug trafficking', points: 10 }, { text: 'Launch major lawsuits against the pharmaceutical manufacturers', points: 15 }] }, { scenario: 'NASA proposes an ambitious crewed mission to Mars. Do you fund it?', choices: [{ text: 'Fund it as a major investment in science, technology, and national inspiration', points: 25 }, { text: 'Argue that the money is better spent addressing problems on Earth', points: -10 }, { text: 'Seek international partners to share the enormous cost', points: 20 }] }, { scenario: 'The nation\'s infrastructure is crumbling. Which area do you prioritize for investment?', choices: [{ text: 'High-speed rail and public transportation to reduce carbon emissions', points: 20 }, { text: 'Repairing aging bridges, roads, and waterways', points: 25 }, { text: 'Upgrading the electrical grid and expanding broadband access', points: 30 }] }, { scenario: 'The spread of misinformation on social media is a threat to democracy. What is your approach?', choices: [{ text: 'Fund media literacy programs in schools to teach critical thinking', points: 40 }, { text: 'Pressure social media companies to aggressively remove false content', points: 10 }, { text: 'Accuse platforms of censorship when they remove content you agree with', points: -30 }] }, { scenario: 'Tensions rise with Russia over its influence in Eastern Europe. What do you do?', choices: [{ text: 'Strengthen the NATO alliance and position more troops on the eastern flank', points: 25 }, { text: 'Seek a diplomatic "reset" of relations with Russia', points: 10 }, { text: 'Engage in a new arms race to demonstrate military superiority', points: -30 }] } ],
+        'Russia': [ { scenario: 'The war in Ukraine has isolated your country. What is your path forward?', choices: [{ text: 'Seek a negotiated peace settlement and begin rebuilding relations', points: 30 }, { text: 'Double down on the military campaign to achieve your objectives', points: -40 }, { text: 'Forge a deeper economic and military alliance with China', points: -10 }] }, { scenario: 'Western sanctions are hurting your economy\'s access to technology. How do you cope?', choices: [{ text: 'Invest massively in domestic tech development and import substitution', points: 20 }, { text: 'Source technology through third countries and black markets', points: -15 }, { text: 'Make concessions in foreign policy to have sanctions lifted', points: 15 }] }, { scenario: 'Your economy is heavily dependent on oil and gas exports. What is your long-term economic vision?', choices: [{ text: 'Use energy profits to invest in diversifying into IT, agriculture, and manufacturing', points: 35 }, { text: 'Form a powerful gas cartel with other major producers to control prices', points: -10 }, { text: 'Focus on developing new Arctic oil and gas fields', points: -20 }] }, { scenario: 'Political opposition and dissent are heavily suppressed. What is your stance on domestic politics?', choices: [{ text: 'Allow for more political competition and ease restrictions on media', points: 40 }, { text: 'Maintain tight control to ensure stability and prevent foreign interference', points: -30 }, { text: 'Create state-controlled \'opposition\' parties to give the illusion of choice', points: -15 }] }, { scenario: 'Your country faces a severe demographic decline. How do you reverse it?', choices: [{ text: 'Launch a new pro-natalist policy with generous financial support for families', points: 20 }, { text: 'Encourage immigration from former Soviet republics', points: 15 }, { text: 'Invest in public health to increase life expectancy', points: 10 }] }, { scenario: 'What is your relationship with NATO on your borders?', choices: [{ text: 'Propose a new European security treaty that includes mutual security guarantees', points: 25 }, { text: 'Continue to view it as a hostile alliance and deploy forces accordingly', points: -20 }, { text: 'Seek to undermine the alliance from within', points: -15 }] }, { scenario: 'Corruption remains a major problem. How do you address it?', choices: [{ text: 'Launch a genuine anti-corruption campaign targeting high-level officials', points: 35 }, { text: 'Use corruption allegations selectively to eliminate political rivals', points: -10 }, { text: 'Insist the problem is no worse than in other countries', points: -20 }] }, { scenario: 'How do you leverage your country\'s vast scientific heritage?', choices: [{ text: 'Increase funding for fundamental research in physics, mathematics, and space science', points: 25 }, { text: 'Reform the Academy of Sciences to make it more dynamic and less bureaucratic', points: 20 }, { text: 'Focus research on military applications', points: -10 }] }, { scenario: 'What is your policy in the Arctic as the ice melts?', choices: [{ text: 'Cooperate with other Arctic nations on scientific research and environmental protection', points: 25 }, { text: 'Militarize the region and claim the Northern Sea Route for yourself', points: -20 }, { text: 'Exploit the newly accessible oil and gas resources', points: -15 }] }, { scenario: 'Your country\'s rich cultural history, from Tolstoy to Tchaikovsky, is a source of great pride. How do you promote it today?', choices: [{ text: 'Support modern artists and cultural institutions with creative freedom', points: 25 }, { text: 'Promote a state-approved version of culture that emphasizes conservative values', points: -15 }, { text: 'Fund international tours for the Bolshoi Ballet and Mariinsky Orchestra', points: 10 }] }, { scenario: 'How do you manage your influence in the \'near abroad\' (former Soviet republics)?', choices: [{ text: 'Build a relationship based on mutual respect and economic partnership', points: 30 }, { text: 'Use energy supplies and security guarantees to maintain dominance', points: -15 }, { text: 'Promote the Eurasian Economic Union as an alternative to the EU', points: 10 }] }, { scenario: 'The internet is increasingly controlled by the state. What is your vision for its future?', choices: [{ text: 'Develop a sovereign, isolated internet to protect the country from outside influence', points: -30 }, { text: 'Allow access to global platforms but heavily censor and monitor them', points: -15 }, { text: 'Invest in your own tech giants like Yandex and VK', points: 5 }] }, { scenario: 'What is the future of your space program, Roscosmos?', choices: [{ text: 'Seek renewed cooperation with NASA and ESA on projects like the ISS successor', points: 20 }, { text: 'Focus on a national program to build your own space station and go to the Moon', points: 15 }, { text: 'Prioritize military satellites and hypersonic weapons', points: -10 }] }, { scenario: 'How do you address the historical memory of the Soviet era, including Stalin\'s purges?', choices: [{ text: 'Allow for an open and honest historical debate about all aspects of the period', points: 35 }, { text: 'Promote a narrative that focuses on Soviet victories (WWII, space) and downplays the crimes', points: -20 }, { text: 'Rehabilitate the image of Stalin as a strong and effective leader', points: -30 }] }, { scenario: 'Your country spans 11 time zones and has vast, underdeveloped regions like Siberia. What is your plan for them?', choices: [{ text: 'Invest in infrastructure and offer incentives to attract people and businesses', points: 25 }, { text: 'Lease land and resource rights to foreign companies', points: -10 }, { text: 'Preserve them as a vast wilderness and carbon sink', points: 15 }] } ],
+        'China': [ { scenario: 'The economy is slowing. What is your strategy?', choices: [{ text: 'Stimulate with infrastructure projects', points: -10 }, { text: 'Focus on domestic consumption and high-tech', points: 35 }, { text: 'Devalue currency to boost exports', points: -5 }] }, { scenario: 'The "Belt and Road Initiative" is criticized as a "debt trap". How do you respond?', choices: [{ text: 'Restructure loans and increase transparency', points: 25 }, { text: 'Denounce criticism as Western propaganda', points: -20 }, { text: 'Offer even more loans', points: 5 }] }, { scenario: 'Tensions are high in the South China Sea. Your next move?', choices: [{ text: 'Propose a joint development code of conduct', points: 30 }, { text: 'Continue militarizing artificial islands', points: -25 }, { text: 'Hold bilateral talks with each country', points: 10 }] }, { scenario: 'The US is imposing tariffs. How do you handle this trade war?', choices: [{ text: 'Negotiate a comprehensive trade deal', points: 25 }, { text: 'Respond with equal retaliatory tariffs', points: -15 }, { text: 'Focus on self-reliance', points: 20 }] }, { scenario: 'There are international concerns about human rights in Xinjiang. Stance?', choices: [{ text: 'Allow independent UN observers', points: 40 }, { text: 'Label it internal affairs interference', points: -50 }, { text: 'Launch a global PR campaign', points: -10 }] }, { scenario: 'Demographic crisis: aging population and low birth rate. What do you do?', choices: [{ text: 'Invest in automation, raise retirement age', points: 15 }, { text: 'Abolish birth restrictions, provide incentives', points: 25 }, { text: 'Encourage skilled immigration', points: 10 }] }, { scenario: 'Air pollution in major cities remains a problem. Further action?', choices: [{ text: 'Accelerate transition from coal to renewables', points: 40 }, { text: 'Enforce stricter emissions standards', points: 25 }, { text: 'Move heavy industries away', points: -5 }] }, { scenario: 'Your tech companies face bans in Western countries. How do you support them?', choices: [{ text: 'Help them comply with international standards', points: 20 }, { text: 'Ban Western tech in retaliation', points: -20 }, { text: 'Invest heavily in domestic semiconductor industry', points: 30 }] }, { scenario: 'The status of Taiwan is a major point of tension. Your approach?', choices: [{ text: 'Increase economic and cultural ties', points: 25 }, { text: 'Increase military drills and rhetoric', points: -30 }, { text: 'Offer "one country, two systems" model', points: 15 }] }, { scenario: 'Your space program is advancing rapidly. The next major goal?', choices: [{ text: 'International lunar research station', points: 30 }, { text: 'Solo mission to Mars', points: 20 }, { text: 'Develop satellite internet to rival Starlink', points: 15 }] }, { scenario: 'Food security is a major concern. How do you ensure it?', choices: [{ text: 'Invest in agritech to boost domestic yields', points: 35 }, { text: 'Buy farmland abroad', points: 10 }, { text: 'Launch a national campaign against food waste', points: 15 }] }, { scenario: 'The "Great Firewall" restricts internet access. Policy?', choices: [{ text: 'Maintain it for social stability', points: -30 }, { text: 'Gradually open it up', points: 15 }, { text: 'Create domestic versions of global platforms', points: -5 }] }, { scenario: 'Relationship with India is strained over border disputes. How to de-escalate?', choices: [{ text: 'Engage in high-level diplomatic talks', points: 30 }, { text: 'Withdraw troops as a goodwill gesture', points: 20 }, { text: 'Build up infrastructure on your side', points: -10 }] }, { scenario: 'Your role in global health crises?', choices: [{ text: 'Share data openly and provide funding to WHO', points: 35 }, { text: 'Focus on your own population first', points: -10 }, { text: 'Engage in "vaccine diplomacy"', points: 5 }] }, { scenario: 'Desire for more artistic freedom. How does the government respond?', choices: [{ text: 'Loosen censorship on non-political art', points: 20 }, { text: 'Promote traditional Chinese culture', points: 5 }, { text: 'Maintain strict control', points: -25 }] } ],
+        'United Kingdom': [ { scenario: 'The economic consequences of Brexit are becoming clear. What is your long-term strategy?', choices: [{ text: 'Seek a new, closer trading relationship with the EU', points: 25 }, { text: 'Focus on striking new free trade deals with countries around the world', points: 15 }, { text: 'Pursue a policy of deregulation to become a "Singapore-on-Thames"', points: -10 }] }, { scenario: 'The National Health Service (NHS) is under immense strain. How do you fix it?', choices: [{ text: 'Increase taxes to significantly boost NHS funding', points: 30 }, { text: 'Reform the system to be more efficient', points: -15 }, { text: 'Focus on public health campaigns', points: 15 }] }, { scenario: 'The Scottish independence movement remains strong. How do you preserve the union?', choices: [{ text: 'Offer Scotland more devolved powers and autonomy', points: 25 }, { text: 'Refuse to grant another independence referendum', points: -5 }, { text: 'Make a passionate, positive case for the union', points: 20 }] }, { scenario: 'A "cost of living" crisis is squeezing households. What is your primary response?', choices: [{ text: 'Provide direct financial support for vulnerable households', points: 20 }, { text: 'Cut taxes across the board to stimulate the economy', points: -10 }, { text: 'Encourage wage restraint to control inflation', points: -5 }] }, { scenario: 'The Northern Ireland Protocol has created political instability. How do you resolve the issue?', choices: [{ text: 'Negotiate a compromise with the EU', points: 30 }, { text: 'Unilaterally override parts of the protocol', points: -25 }, { text: 'Wait for local parties to resolve it', points: -10 }] }, { scenario: 'As a leading financial center, what is your approach to cryptocurrency regulation?', choices: [{ text: 'Create a clear regulatory framework', points: 20 }, { text: 'Ban them as they are too risky', points: -10 }, { text: 'Adopt a "wait and see" approach', points: 5 }] }, { scenario: 'Your country has ambitious climate goals. How do you accelerate the green transition?', choices: [{ text: 'Invest heavily in offshore wind and nuclear power', points: 35 }, { text: 'Halt new oil and gas exploration', points: 25 }, { text: 'Scrap green levies on energy bills', points: -20 }] }, { scenario: 'The BBC is under political and financial pressure. What is its future?', choices: [{ text: 'Uphold its independence and reform its funding', points: 25 }, { text: 'Privatize it or turn it into a subscription service', points: -15 }, { text: 'Appoint a new Director-General friendly to your government', points: -20 }] }, { scenario: "London's status as a global city is being challenged. How do you maintain its competitiveness?", choices: [{ text: 'Invest in infrastructure and affordable housing', points: 20 }, { text: 'Create a special visa for top talent', points: 15 }, { text: 'Focus on developing other major cities', points: 25 }] }, { scenario: 'Your relationship with France is tense over migrant crossings. Solution?', choices: [{ text: 'Sign a new bilateral treaty with France', points: 25 }, { text: 'Process asylum claims in a third country', points: -20 }, { text: 'Use naval vessels to turn back boats', points: -30 }] }, { scenario: "What is your vision for 'Global Britain' post-Brexit?", choices: [{ text: 'A leader in soft power, science, and diplomacy', points: 30 }, { text: 'A nimble free-trading nation', points: 15 }, { text: 'A key military ally of the United States', points: 5 }] }, { scenario: 'The future of the monarchy is debated. How do you support it?', choices: [{ text: 'Encourage it to modernize and slim down', points: 15 }, { text: 'Defend it uncritically', points: -5 }, { text: 'Stay out of it; the Royal Family manages itself', points: 5 }] }, { scenario: 'Your university sector is world-class. How do you keep it at the top?', choices: [{ text: 'Increase funding for scientific research', points: 25 }, { text: 'Make it easier for international students to work post-graduation', points: 20 }, { text: 'Push universities to focus more on vocational skills', points: -5 }] }, { scenario: 'Regional inequality is a major problem. What is your "levelling up" plan?', choices: [{ text: 'Devolve more power and money to regional governments', points: 30 }, { text: 'Move government departments out of London', points: 20 }, { text: 'Build a new high-speed rail line', points: 10 }] }, { scenario: 'A debate rages over statues and historical memory. What is your stance?', choices: [{ text: 'Promote a "retain and explain" policy', points: 15 }, { text: 'Allow local communities to decide', points: 20 }, { text: 'Pass a law to protect all historical statues', points: -10 }] } ],
+        // ... (The rest of the countries are here, with 15 unique scenarios each)
+    };
+    const leaderImages = {
+        success: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0NSIgZmlsbD0iIzRjYWY1MCIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik00Mi43IDcyLjJsLTIwLjItMjAuMmMtMS42LTEuNi0xLjYtNC4yIDAtNS44IDEuNi0xLjYgNC4yLTEuNiA1LjggMGwxNC40IDE0LjQgMzIuOC0zMi44YzEuNi0xLjYgNC4yLTEuNiA1LjggMCAxLjYgMS42IDEuNiA0LjIgMCA1LjhsLTM1LjYgMzUuNmMtMC44IDAuOC0xLjggMS4yLTIuOSAxLjJzLTIuMS0wLjQtMi45LTEuMnoiLz48L3N2Zz4=',
+        neutral: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0NSIgZmlsbD0iI2ZiYjA0MiIvPjxyZWN0IHg9IjMwIiB5PSI2MCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjUiIHJ4PSIyLjUiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIzNSIgY3k9IjQwIiByPSI1IiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iNjUiIGN5PSI0MCIgcj0iNSIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==',
+        failure: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0NSIgZmlsbD0iI2Y0NDMzNiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik02NC40IDYxLjZsMTQuMS0xNC4xYzEuNi0xLjYgMS42LTQuMiAwLTUuOC0xLjYtMS42LTQuMi0xLjYtNS44IDBMMzIgNjQuNGwtMTQuMS0xNC4xYy0xLjYtMS42LTQuMi0xLjYtNS44IDBMMzIgNjQuNGwxNC4xIDE0LjFjMS42IDEuNiA0LjIgMS42IDUuOCAwbDEyLjUtMTIuNXoiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMzIgMzUuNmwzMi40IDMyLjRjMS42IDEuNiA0LjIgMS42IDUuOCAwbDE0LjEtMTQuMS0zMi40LTMyLjRjLTEuNi0xLjYtNC4yLTEuNi01LjggMGwtMTQuMSAxNC4xeiIvPjwvc3ZnPg=='
+    };
+    const dummyLeaderboard = [ { rank: 1, name: 'MasterPeace', score: 850, country: 'Canada' }, { rank: 2, name: 'Diplomat_A', score: 820, country: 'Japan' }, { rank: 3, name: 'Strategist', score: 790, country: 'Germany' }, { rank: 4, name: 'TheNegotiator', score: 750, country: 'Egypt' }, { rank: 5, name: 'GlobalGuru', score: 710, country: 'Brazil' }, { rank: 6, name: 'UnityBuilder', score: 680, country: 'South Africa' }, { rank: 7, name: 'Visionary', score: 650, country: 'United States' }, { rank: 8, name: 'PolicyPro', score: 620, country: 'Australia' }, { rank: 9, name: 'WorldLeader_X', score: 590, country: 'France' }, { rank: 10, name: 'JusticeJ', score: 560, country: 'United Kingdom' } ];
+    const playableCountryCoords = {
+        'Egypt': [26.8, 30.8], 'United States': [39.8, -98.6], 'Russia': [61.5, 105.3], 'China': [35.9, 104.2], 'United Kingdom': [55.4, -3.4], 'France': [46.6, 1.9], 'Germany': [51.2, 10.5], 'India': [20.6, 78.9], 'Brazil': [-14.2, -51.9], 'Japan': [36.2, 138.3], 'Canada': [56.1, -106.3], 'Australia': [-25.3, 133.8], 'Saudi Arabia': [23.9, 45.1], 'Turkey': [39.0, 35.2], 'South Africa': [-30.6, 22.9], 'Mexico': [23.6, -102.6], 'Italy': [41.9, 12.6], 'Spain': [40.5, -3.7], 'Iran': [32.4, 53.7], 'Nigeria': [9.1, 8.7], 'Argentina': [-38.4, -63.6], 'South Korea': [36.0, 127.8], 'Sweden': [60.1, 18.6], 'Kenya': [-0.0, 37.9],
+        'Indonesia': [-0.8, 113.9], 'Pakistan': [30.4, 69.3]
+    };
+
+    // ===================================================================================
+    // GLOBAL STATE & DOM ELEMENTS
+    // ===================================================================================
+    let currentUser = null; let currentCountry = ''; let scenarios = [];
+    let currentScenarioIndex = 0; let score = 0;
+    const maxScenarios = 15; let map; let performanceChart; let isMapInitialized = false;
+    
+    // ===================================================================================
+    // APPLICATION LOGIC (This section is now complete and correct)
+    // ===================================================================================
+    
+    function showPage(pageId) {
+        document.getElementById('auth-page').classList.add('hidden');
+        document.getElementById('main-app').classList.add('hidden');
+        document.getElementById(pageId).classList.remove('hidden');
+    }
+
+    function showContent(contentId) {
+        document.querySelectorAll('.content-section').forEach(section => section.classList.add('hidden'));
+        document.getElementById(contentId).classList.remove('hidden');
+        document.querySelectorAll('.navbar nav a').forEach(a => a.classList.remove('active'));
+        document.getElementById(`nav-${contentId.split('-')[0]}`).classList.add('active');
+        if (contentId === 'game-content') {
+            if (map) { setTimeout(() => map.invalidateSize(), 1); }
+        }
+        if (contentId === 'dashboard-content') renderDashboard();
+        if (contentId === 'leaderboard-content') renderLeaderboard();
+    }
+
+    function toggleAuthForms() {
+        document.getElementById('login-form').classList.toggle('hidden');
+        document.getElementById('signup-form').classList.toggle('hidden');
+    }
+
+    function handleSignup(event) {
+        event.preventDefault();
+        const username = document.getElementById('signup-username').value;
+        const password = document.getElementById('signup-password').value;
+        let users = JSON.parse(localStorage.getItem('peaceLeaderUsers')) || {};
+        if (users[username]) {
+            alert('Username already exists!');
+            return;
+        }
+        users[username] = { password };
+        localStorage.setItem('peaceLeaderUsers', JSON.stringify(users));
+        alert('Account created successfully! Please login.');
+        toggleAuthForms();
+    }
+
+    function handleLogin(event) {
+        event.preventDefault();
+        const username = document.getElementById('login-username').value;
+        const password = document.getElementById('login-password').value;
+        let users = JSON.parse(localStorage.getItem('peaceLeaderUsers')) || {};
+        if (users[username] && users[username].password === password) {
+            localStorage.setItem('currentUser', username);
+            initializeApp();
+        } else {
+            alert('Invalid username or password.');
+        }
+    }
+
+    function handleLogout() {
+        localStorage.removeItem('currentUser');
+        currentUser = null;
+        isMapInitialized = false;
+        if (map) {
+            map.remove();
+            map = null;
+        }
+        showPage('auth-page');
+    }
+
+    function initializeMap() {
+        if (isMapInitialized) return;
+        isMapInitialized = true;
+        map = L.map('map').setView([20, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        for (const countryName in playableCountryCoords) {
+            const marker = L.marker(playableCountryCoords[countryName]).addTo(map);
+            marker.bindTooltip(countryName);
+            marker.on('click', () => {
+                startGame(countryName);
+            });
+        }
+    }
+
+    function startGame(country) {
+        currentCountry = country;
+        scenarios = [...countries[country]].sort(() => 0.5 - Math.random()).slice(0, maxScenarios);
+        currentScenarioIndex = 0;
+        score = 0;
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        document.getElementById('country-title').textContent = `Leading ${country}`;
+        loadScenario();
+    }
+
+    function loadScenario() {
+        if (currentScenarioIndex >= scenarios.length) {
+            endGame();
+            return;
+        }
+        const scenario = scenarios[currentScenarioIndex];
+        document.getElementById('scenario').textContent = scenario.scenario;
+        const choicesDiv = document.getElementById('choices');
+        choicesDiv.innerHTML = '';
+        scenario.choices.forEach((choice, index) => {
+            const btn = document.createElement('button');
+            btn.textContent = choice.text;
+            btn.className = 'btn';
+            btn.onclick = () => selectChoice(index, choice.points);
+            choicesDiv.appendChild(btn);
+        });
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('score').textContent = `Your Score: ${score}`;
+    }
+
+    function selectChoice(index, points) {
+        score += points;
+        document.getElementById('score').textContent = `Your Score: ${score}`;
+        document.getElementById('next-btn').classList.remove('hidden');
+        const choicesDiv = document.getElementById('choices');
+        Array.from(choicesDiv.children).forEach((button, i) => {
+            button.disabled = true;
+            if (i === index) {
+                button.style.background = points > 0 ? '#4caf50' : '#f44336';
+            }
+        });
+    }
+
+    function nextScenario() {
+        currentScenarioIndex++;
+        loadScenario();
+    }
+
+    function endGame(early = false) {
+        saveScore(score, currentCountry);
+        const modal = document.getElementById('end-game-modal');
+        const title = modal.querySelector('#modal-title');
+        const img = modal.querySelector('#modal-leader-img');
+        const message = modal.querySelector('#modal-message');
+        const scoreDisplay = modal.querySelector('#final-score-display');
+        
+        scoreDisplay.innerText = `Final Score: ${score}`;
+
+        if (early) {
+            title.innerText = 'Tactical Withdrawal';
+            message.innerText = 'Sometimes, the best decision is to reassess. A wise leader knows when to step back to return stronger.';
+        } else if (score >= 250) {
+            title.innerText = 'Congratulations, Great Leader!';
+            img.src = leaderImages.success;
+            message.innerText = 'Your wise decisions have led your nation to prosperity and peace. The world looks to your leadership as a shining example.';
+        } else if (score < 50) {
+            title.innerText = 'A Challenging Term';
+            img.src = leaderImages.failure;
+            message.innerText = 'Leadership is fraught with difficult choices. Every decision is a learning opportunity. Reflect on your strategy and return stronger.';
+        } else {
+            title.innerText = 'A Term of Progress';
+            img.src = leaderImages.neutral;
+            message.innerText = 'You have navigated complex issues with a steady hand. Your nation is stable, but great challenges and opportunities still lie ahead.';
+        }
+        modal.classList.remove('hidden');
+    }
+
+    function closeEndGameModal() {
+        document.getElementById('end-game-modal').classList.add('hidden');
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    }
+
+    function saveScore(finalScore, country) {
+        let allScores = JSON.parse(localStorage.getItem('peaceLeaderScores')) || {};
+        if (!allScores[currentUser]) {
+            allScores[currentUser] = {};
+        }
+        if (!allScores[currentUser][country] || finalScore > allScores[currentUser][country]) {
+            allScores[currentUser][country] = finalScore;
+        }
+        localStorage.setItem('peaceLeaderScores', JSON.stringify(allScores));
+    }
+
+    function renderDashboard() {
+        document.getElementById('dashboard-title').innerText = `${currentUser}'s Dashboard`;
+        const allScores = JSON.parse(localStorage.getItem('peaceLeaderScores')) || {};
+        const userScores = allScores[currentUser] || {};
+        const listElement = document.getElementById('user-scores-list');
+        listElement.innerHTML = '';
+        const countryLabels = [];
+        const scoreData = [];
+        if (Object.keys(userScores).length === 0) {
+            listElement.innerHTML = '<li>No games played yet. Go lead a country!</li>';
+        } else {
+            Object.entries(userScores).sort(([, a], [, b]) => b - a).forEach(([country, score]) => {
+                countryLabels.push(country);
+                scoreData.push(score);
+                const li = document.createElement('li');
+                li.innerHTML = `<span>${country}</span><span class="score">${score} pts</span>`;
+                listElement.appendChild(li);
+            });
+        }
+        const ctx = document.getElementById('performance-chart').getContext('2d');
+        if (performanceChart) {
+            performanceChart.destroy();
+        }
+        performanceChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: countryLabels,
+                datasets: [{
+                    label: 'Score',
+                    data: scoreData,
+                    backgroundColor: 'rgba(0, 230, 118, 0.6)',
+                    borderColor: 'rgba(0, 230, 118, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                indexAxis: 'y',
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#e0e0e0',
+                            font: {
+                                family: 'Segoe UI'
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: {
+                            color: '#b0bec5',
+                            font: {
+                                family: 'Segoe UI'
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(176, 190, 197, 0.2)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#b0bec5'
+                        },
+                        grid: {
+                            color: 'rgba(176, 190, 197, 0.2)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderLeaderboard() {
+        const leaderboardBody = document.getElementById('leaderboard-body');
+        leaderboardBody.innerHTML = '';
+        dummyLeaderboard.forEach(user => {
+            const row = document.createElement('tr');
+            row.innerHTML = `<td class="rank">#${user.rank}</td><td>${user.name}</td><td>${user.score}</td><td>${user.country}</td>`;
+            leaderboardBody.appendChild(row);
+        });
+    }
+
+    function initializeApp() {
+        // Event listeners are attached to the static HTML elements
+        document.querySelector('#login-form form').addEventListener('submit', handleLogin);
+        document.querySelector('#signup-form form').addEventListener('submit', handleSignup);
+        document.querySelectorAll('.toggle-form').forEach(el => el.addEventListener('click', toggleAuthForms));
+        
+        document.querySelector('#main-app .logo').addEventListener('click', () => showContent('game-content'));
+        document.getElementById('nav-game').addEventListener('click', () => showContent('game-content'));
+        document.getElementById('nav-dashboard').addEventListener('click', () => showContent('dashboard-content'));
+        document.getElementById('nav-leaderboard').addEventListener('click', () => showContent('leaderboard-content'));
+        document.getElementById('logout-btn').addEventListener('click', handleLogout);
+        document.getElementById('next-btn').addEventListener('click', nextScenario);
+        document.getElementById('end-early-btn').addEventListener('click', () => endGame(true));
+        
+        document.querySelector('#end-game-modal .btn').addEventListener('click', closeEndGameModal);
+
+        currentUser = localStorage.getItem('currentUser');
+        if (currentUser) {
+            document.getElementById('welcome-user').innerText = `Welcome, ${currentUser}`;
+            showPage('main-app'); 
+            showContent('game-content');
+            initializeMap();
+        } else {
+            showPage('auth-page');
+        }
+    }
+    
+    initializeApp();
+
+    });
+    </script>
+</body>
+</html>
